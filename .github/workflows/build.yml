@@ -1,0 +1,42 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract ZIP
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -o "$z" -x '.github/*'; fi
+          done
+          test -f lib/main.dart
+          test -f assets/images/artist.jpg
+          test -f assets/images/logo.jpg
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create Android folder
+        run: flutter create --platforms=android --org com.hqcodex --project-name samim_music .
+      - name: App name and icon
+        continue-on-error: true
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="صمیم"/' android/app/src/main/AndroidManifest.xml
+          for f in android/app/src/main/res/mipmap-*/ic_launcher.png; do
+            size=$(identify -format '%wx%h' "$f")
+            convert assets/images/artist.jpg -resize "$size!" "$f"
+          done
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samim-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
